@@ -594,6 +594,24 @@ jobs:
           echo "正在启用 BBG 基带守护…"
           curl -LSs https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/main/setup.sh | bash
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/lockdown/lockdown,baseband_guard/ } }' ./security/Kconfig
+          # 把 cdt 加进 BBG 白名单：SunTuner 要写 CDT 的 Platform Key 7（SLT/ACD 校准开关）。
+          # BBG 是白名单制 —— 只有名单里的分区允许写，其余一律 -EPERM，root 也不例外。
+          # 这里只给 cdt 开一个口子，boot/dtbo/vbmeta 等保护保持不变。
+          BBG_H="$(pwd)/Baseband-guard/baseband_guard.h"
+          [ -f "$BBG_H" ] || BBG_H="$(pwd)/security/baseband-guard/baseband_guard.h"
+          if [ ! -f "$BBG_H" ]; then
+            echo "::error::找不到 baseband_guard.h，BBG 白名单无法修改"
+            exit 1
+          fi
+          if ! grep -q '"cdt"' "$BBG_H"; then
+            sed -i 's/"dtbo",/"dtbo", "cdt",/' "$BBG_H"
+          fi
+          if ! grep -q '"cdt"' "$BBG_H"; then
+            echo "::error::BBG 白名单里没能加上 cdt"
+            exit 1
+          fi
+          echo "BBG 白名单当前内容："
+          grep -n 'allowlist_names\|"cdt"' "$BBG_H"
 
           
       - name: ⚙️ Install FinaSU (Built-In 内置到 vmlinux)
